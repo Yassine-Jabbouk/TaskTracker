@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==============================
+// ENUMS
+// ==============================
+
+enum Role {
+  ADMIN
+  PROJECT_MANAGER
+  TEAM_LEADER
+  USER
+  VIEWER
+}
+
+enum ProjectStatus {
+  PLANNED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// ==============================
+// MODELS
+// ==============================
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users    User[]
+  clients  Client[]
+  teams    Team[]
+  projects Project[]
+  taskTypes TaskType[]
+}
+
+model User {
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  password       String
+  role           Role     @default(USER)
+  image          String?
+  lastLoginAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  teamsLed       Team[]    @relation("TeamLeader")
+  teamMemberships Team[]   @relation("TeamMembers")
+
+  projectMemberships Project[] @relation("ProjectMembers")
+
+  assignedTasks  Task[]    @relation("TaskAssignees")
+}
+
+model Client {
+  id             String   @id @default(cuid())
+  name           String
+  email          String
+  phone          String?
+  company        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  projects       Project[]
+}
+
+model Team {
+  id             String   @id @default(cuid())
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  leaderId       String?
+  leader         User?    @relation("TeamLeader", fields: [leaderId], references: [id])
+
+  members        User[]   @relation("TeamMembers")
+  projects       Project[] @relation("ProjectTeams")
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  name           String
+  description    String?
+  status         ProjectStatus @default(PLANNED)
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+
+  clientId       String?
+  client         Client?       @relation(fields: [clientId], references: [id])
+
+  members        User[]        @relation("ProjectMembers")
+  teams          Team[]        @relation("ProjectTeams")
+  tasks          Task[]
+}
+
+model TaskType {
+  id             String   @id @default(cuid())
+  name           String
+  createdAt      DateTime @default(now())
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  tasks          Task[]
+}
+
+model Task {
+  id             String     @id @default(cuid())
+  title          String
+  description    String?
+  status         TaskStatus @default(TODO)
+  priority       Priority   @default(MEDIUM)
+  progress       Int        @default(0)
+  dueDate        DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  projectId      String?
+  project        Project?   @relation(fields: [projectId], references: [id])
+
+  taskTypeId     String?
+  taskType       TaskType?  @relation(fields: [taskTypeId], references: [id])
+
+  assignees      User[]     @relation("TaskAssignees")
+}
