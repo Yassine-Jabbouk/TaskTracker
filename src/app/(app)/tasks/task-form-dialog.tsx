@@ -1,0 +1,184 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Plus } from 'lucide-react';
+import { createTask } from './actions';
+
+type Project = { id: string; name: string };
+type User = { id: string; name: string };
+type TaskType = { id: string; name: string };
+
+export function TaskFormDialog({
+  projects,
+  users,
+  taskTypes,
+}: {
+  projects: Project[];
+  users: User[];
+  taskTypes: TaskType[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  async function handleSubmit(formData: FormData) {
+    setIsPending(true);
+    setError(null);
+    const result = await createTask(formData);
+    setIsPending(false);
+
+    if (result?.error) {
+      setError(result.error);
+      return;
+    }
+
+    setOpen(false);
+    router.refresh();
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>
+          <Plus className="h-4 w-4 mr-2" />
+          Nouvelle tâche
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Créer une tâche</DialogTitle>
+        </DialogHeader>
+        <form action={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="title">Titre</Label>
+            <Input id="title" name="title" required />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="description">Description</Label>
+            <Textarea id="description" name="description" rows={3} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="status">Statut</Label>
+              <Select name="status" defaultValue="TODO">
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="TODO">À faire</SelectItem>
+                  <SelectItem value="IN_PROGRESS">En cours</SelectItem>
+                  <SelectItem value="IN_REVIEW">En revue</SelectItem>
+                  <SelectItem value="DONE">Terminé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="priority">Priorité</Label>
+              <Select name="priority" defaultValue="MEDIUM">
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="LOW">Basse</SelectItem>
+                  <SelectItem value="MEDIUM">Moyenne</SelectItem>
+                  <SelectItem value="HIGH">Haute</SelectItem>
+                  <SelectItem value="URGENT">Urgente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="progress">Progression (%)</Label>
+            <Input
+              id="progress"
+              name="progress"
+              type="number"
+              min={0}
+              max={100}
+              defaultValue={0}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="projectId">Projet</Label>
+            <Select name="projectId">
+              <SelectTrigger>
+                <SelectValue placeholder="Aucun projet" />
+              </SelectTrigger>
+              <SelectContent>
+                {projects.map((project) => (
+                  <SelectItem key={project.id} value={project.id}>
+                    {project.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="taskTypeId">Type</Label>
+            <Select name="taskTypeId">
+              <SelectTrigger>
+                <SelectValue placeholder="Aucun type" />
+              </SelectTrigger>
+              <SelectContent>
+                {taskTypes.map((type) => (
+                  <SelectItem key={type.id} value={type.id}>
+                    {type.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="dueDate">Échéance</Label>
+            <Input id="dueDate" name="dueDate" type="date" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Assigner à</Label>
+            <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
+              {users.map((user) => (
+                <label key={user.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="assigneeIds" value={user.id} />
+                  {user.name}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {error && <p className="text-sm text-red-500">{error}</p>}
+
+          <Button type="submit" className="w-full" disabled={isPending}>
+            {isPending ? 'Création...' : 'Créer la tâche'}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

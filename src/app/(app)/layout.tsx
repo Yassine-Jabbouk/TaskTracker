@@ -3,7 +3,7 @@ import { auth } from '../../../auth';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 
-export default async function DashboardLayout({
+export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -16,7 +16,7 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex">
-      <Sidebar />
+      <Sidebar role={session.user.role} />
       <div className="flex-1 md:ml-64">
         <Topbar
           userName={session.user.name ?? ''}
