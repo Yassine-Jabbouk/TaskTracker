@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { auth } from '../../../../../auth';
+import { requirePermission, hasPermission } from '@/lib/permission';
 import { prisma } from '@/lib/prisma';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -33,21 +33,36 @@ export default async function TaskDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
-  const organizationId = session!.user.organizationId;
+  const session = await requirePermission('tasks:view');
+  const organizationId = session.user.organizationId;
+  const canEdit = hasPermission(session.user.role, 'tasks:edit');
 
-  const [task, projects, users, taskTypes] = await Promise.all([
+  const [task, allProjects, users, taskTypes] = await Promise.all([
     prisma.task.findFirst({
       where: { id, project: { organizationId } },
       include: { project: true, assignees: true, taskType: true },
     }),
-    prisma.project.findMany({ where: { organizationId } }),
+    prisma.project.findMany({
+      where: { organizationId },
+      include: { teams: { include: { members: true } } },
+    }),
     prisma.user.findMany({ where: { organizationId } }),
     prisma.taskType.findMany({ where: { organizationId } }),
   ]);
 
   if (!task) {
     notFound();
+  }
+
+  const projectTeamMembers: Record<string, { id: string; name: string }[]> = {};
+  for (const p of allProjects) {
+    if (p.teams.length > 0) {
+      const map = new Map<string, { id: string; name: string }>();
+      for (const t of p.teams) {
+        for (const m of t.members) map.set(m.id, { id: m.id, name: m.name });
+      }
+      projectTeamMembers[p.id] = Array.from(map.values());
+    }
   }
 
   return (
@@ -73,7 +88,15 @@ export default async function TaskDetailPage({
             </Link>
           )}
         </div>
-        <TaskActionsMenu task={task} projects={projects} users={users} taskTypes={taskTypes} />
+        {canEdit && (
+          <TaskActionsMenu
+            task={task}
+            projects={allProjects.map((p) => ({ id: p.id, name: p.name }))}
+            users={users}
+            taskTypes={taskTypes}
+            projectTeamMembers={projectTeamMembers}
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

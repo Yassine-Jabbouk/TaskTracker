@@ -50,7 +50,7 @@ const rolePermissions: Record<Role, Permission[]> = {
   TEAM_LEADER: [
     'dashboard:view',
     'projects:view',
-    'tasks:view', 'tasks:updateOwn',
+    'tasks:view', 'tasks:create', 'tasks:edit', 'tasks:updateOwn',
     'my-assignments:view',
     'teams:view',
     'profile:view',

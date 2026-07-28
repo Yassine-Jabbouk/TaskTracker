@@ -46,6 +46,10 @@ export function UsersList({
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState(initialUsers);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  useEffect(() => {
+  setUsers(initialUsers);
+  setHasMore(initialHasMore);
+}, [initialUsers, initialHasMore]);
   const [isPending, startTransition] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstRender = useRef(true);

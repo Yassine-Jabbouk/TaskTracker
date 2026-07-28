@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,15 +31,27 @@ export function TaskFormDialog({
   projects,
   users,
   taskTypes,
+  projectTeamMembers,
 }: {
   projects: Project[];
   users: User[];
   taskTypes: TaskType[];
+  // Pour chaque projet ayant une équipe assignée : liste des membres autorisés.
+  // Un projet absent de cette map = pas de restriction (tous les users org sont proposés).
+  projectTeamMembers: Record<string, User[]>;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const router = useRouter();
+
+  const eligibleUsers = useMemo(() => {
+    if (selectedProjectId && projectTeamMembers[selectedProjectId]) {
+      return projectTeamMembers[selectedProjectId];
+    }
+    return users;
+  }, [selectedProjectId, projectTeamMembers, users]);
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true);
@@ -53,6 +65,7 @@ export function TaskFormDialog({
     }
 
     setOpen(false);
+    setSelectedProjectId('');
     router.refresh();
   }
 
@@ -125,7 +138,11 @@ export function TaskFormDialog({
 
           <div className="space-y-2">
             <Label htmlFor="projectId">Projet</Label>
-            <Select name="projectId">
+            <Select
+              name="projectId"
+              value={selectedProjectId}
+              onValueChange={setSelectedProjectId}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Aucun projet" />
               </SelectTrigger>
@@ -162,8 +179,18 @@ export function TaskFormDialog({
 
           <div className="space-y-2">
             <Label>Assigner à</Label>
+            {selectedProjectId && projectTeamMembers[selectedProjectId] && (
+              <p className="text-xs text-muted-foreground">
+                Limité aux membres de l'équipe assignée à ce projet.
+              </p>
+            )}
             <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
-              {users.map((user) => (
+              {eligibleUsers.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Aucun membre disponible pour ce projet.
+                </p>
+              )}
+              {eligibleUsers.map((user) => (
                 <label key={user.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="assigneeIds" value={user.id} />
                   {user.name}

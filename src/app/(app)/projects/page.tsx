@@ -10,16 +10,19 @@ export default async function ProjectsPage() {
   const organizationId = session.user.organizationId;
   const canCreate = hasPermission(session.user.role, 'projects:create');
 
-  const [projects, total, clients, users] = await Promise.all([
+  const [projects, total, clients, teams] = await Promise.all([
     prisma.project.findMany({
       where: { organizationId },
-      include: { client: true, tasks: true, members: true },
+      include: { client: true, tasks: true, teams: true },
       orderBy: { createdAt: 'desc' },
       take: PAGE_SIZE,
     }),
     prisma.project.count({ where: { organizationId } }),
     prisma.client.findMany({ where: { organizationId } }),
-    prisma.user.findMany({ where: { organizationId } }),
+    prisma.team.findMany({
+      where: { organizationId },
+      include: { members: true },
+    }),
   ]);
 
   return (
@@ -33,7 +36,7 @@ export default async function ProjectsPage() {
         initialProjects={projects}
         initialHasMore={projects.length < total}
         canCreate={canCreate}
-        formDialog={<ProjectFormDialog clients={clients} users={users} />}
+        formDialog={<ProjectFormDialog clients={clients} teams={teams} />}
       />
     </div>
   );

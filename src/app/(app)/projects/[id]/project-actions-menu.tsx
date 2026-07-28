@@ -29,7 +29,7 @@ import { MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { updateProject, deleteProject } from '../actions';
 
 type Client = { id: string; name: string };
-type User = { id: string; name: string };
+type Team = { id: string; name: string; members: { name: string }[] };
 type Project = {
   id: string;
   name: string;
@@ -38,24 +38,24 @@ type Project = {
   clientId: string | null;
   startDate: Date | null;
   endDate: Date | null;
-  members: { id: string }[];
+  teams: { id: string }[];
 };
 
 export function ProjectActionsMenu({
   project,
   clients,
-  users,
+  teams,
 }: {
   project: Project;
   clients: Client[];
-  users: User[];
+  teams: Team[];
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const router = useRouter();
 
-  const memberIdSet = new Set(project.members.map((m) => m.id));
+  const teamIdSet = new Set(project.teams.map((t) => t.id));
 
   async function handleUpdate(formData: FormData) {
     setIsPending(true);
@@ -184,17 +184,23 @@ export function ProjectActionsMenu({
             </div>
 
             <div className="space-y-2">
-              <Label>Membres du projet</Label>
-              <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
-                {users.map((user) => (
-                  <label key={user.id} className="flex items-center gap-2 text-sm">
+              <Label>Équipe(s) assignée(s)</Label>
+              <div className="border rounded-md p-3 space-y-3 max-h-40 overflow-y-auto">
+                {teams.map((team) => (
+                  <label key={team.id} className="flex items-start gap-2 text-sm">
                     <input
                       type="checkbox"
-                      name="memberIds"
-                      value={user.id}
-                      defaultChecked={memberIdSet.has(user.id)}
+                      name="teamIds"
+                      value={team.id}
+                      defaultChecked={teamIdSet.has(team.id)}
+                      className="mt-0.5"
                     />
-                    {user.name}
+                    <span>
+                      {team.name}
+                      <span className="block text-xs text-muted-foreground">
+                        {team.members.map((m) => m.name).join(', ') || 'Aucun membre'}
+                      </span>
+                    </span>
                   </label>
                 ))}
               </div>

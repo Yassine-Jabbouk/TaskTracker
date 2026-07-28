@@ -17,9 +17,9 @@ const statusLabels: Record<string, string> = {
 
 const statusColors: Record<string, string> = {
   PLANNED: 'bg-blue-100 text-blue-700',
-  IN_PROGRESS: 'bg-yellow-100 text-yellow-700',
+  IN_PROGRESS: 'bg-amber-100 text-amber-700',
   ON_HOLD: 'bg-orange-100 text-orange-700',
-  COMPLETED: 'bg-green-100 text-green-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-700',
   CANCELLED: 'bg-red-100 text-red-700',
 };
 
@@ -40,13 +40,12 @@ export default async function ProjectDetailPage({
   const organizationId = session.user.organizationId;
   const canEdit = hasPermission(session.user.role, 'projects:edit');
 
-  const [project, clients, users] = await Promise.all([
+  const [project, clients, teams] = await Promise.all([
     prisma.project.findFirst({
       where: { id, organizationId },
       include: {
         client: true,
-        members: true,
-        teams: true,
+        teams: { include: { members: true } },
         tasks: {
           include: { assignees: true, taskType: true },
           orderBy: { createdAt: 'desc' },
@@ -54,12 +53,21 @@ export default async function ProjectDetailPage({
       },
     }),
     prisma.client.findMany({ where: { organizationId } }),
-    prisma.user.findMany({ where: { organizationId } }),
+    prisma.team.findMany({
+      where: { organizationId },
+      include: { members: true },
+    }),
   ]);
 
   if (!project) {
     notFound();
   }
+
+  const allMembers = Array.from(
+    new Map(
+      project.teams.flatMap((t) => t.members.map((m) => [m.id, m]))
+    ).values()
+  );
 
   return (
     <div className="space-y-6">
@@ -76,7 +84,7 @@ export default async function ProjectDetailPage({
           </p>
         </div>
         {canEdit && (
-          <ProjectActionsMenu project={project} clients={clients} users={users} />
+          <ProjectActionsMenu project={project} clients={clients} teams={teams} />
         )}
       </div>
 
@@ -109,17 +117,23 @@ export default async function ProjectDetailPage({
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">Membres</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">
+              Équipe(s) assignée(s)
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="font-medium">
-              {project.members.length} membre(s)
-              {project.members.length > 0 && (
+            {project.teams.length === 0 ? (
+              <p className="font-medium text-sm text-muted-foreground">Aucune</p>
+            ) : (
+              <>
+                <p className="font-medium text-sm">
+                  {project.teams.map((t) => t.name).join(', ')}
+                </p>
                 <span className="block text-xs text-muted-foreground font-normal mt-1">
-                  {project.members.map((m) => m.name).join(', ')}
+                  {allMembers.length} membre(s) : {allMembers.map((m) => m.name).join(', ')}
                 </span>
-              )}
-            </p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -67,6 +67,11 @@ export function TasksList({
   const isFirstRender = useRef(true);
 
   useEffect(() => {
+    setTasks(initialTasks);
+    setHasMore(initialHasMore);
+  }, [initialTasks, initialHasMore]);
+
+  useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;

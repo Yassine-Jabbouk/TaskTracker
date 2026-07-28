@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,18 +49,28 @@ export function TaskActionsMenu({
   projects,
   users,
   taskTypes,
+  projectTeamMembers,
 }: {
   task: Task;
   projects: Project[];
   users: User[];
   taskTypes: TaskType[];
+  projectTeamMembers: Record<string, User[]>;
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState(task.projectId ?? '');
   const router = useRouter();
 
   const assigneeIdSet = new Set(task.assignees.map((a) => a.id));
+
+  const eligibleUsers = useMemo(() => {
+    if (selectedProjectId && projectTeamMembers[selectedProjectId]) {
+      return projectTeamMembers[selectedProjectId];
+    }
+    return users;
+  }, [selectedProjectId, projectTeamMembers, users]);
 
   async function handleUpdate(formData: FormData) {
     setIsPending(true);
@@ -181,7 +191,11 @@ export function TaskActionsMenu({
 
             <div className="space-y-2">
               <Label htmlFor="projectId">Projet</Label>
-              <Select name="projectId" defaultValue={task.projectId ?? undefined}>
+              <Select
+                name="projectId"
+                value={selectedProjectId}
+                onValueChange={setSelectedProjectId}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Aucun projet" />
                 </SelectTrigger>
@@ -223,8 +237,13 @@ export function TaskActionsMenu({
 
             <div className="space-y-2">
               <Label>Assigner à</Label>
+              {selectedProjectId && projectTeamMembers[selectedProjectId] && (
+                <p className="text-xs text-muted-foreground">
+                  Limité aux membres de l'équipe assignée à ce projet.
+                </p>
+              )}
               <div className="border rounded-md p-3 space-y-2 max-h-32 overflow-y-auto">
-                {users.map((user) => (
+                {eligibleUsers.map((user) => (
                   <label key={user.id} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"

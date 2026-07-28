@@ -13,7 +13,7 @@ const projectSchema = z
     clientId: z.string().optional(),
     startDate: z.string().optional(),
     endDate: z.string().optional(),
-    memberIds: z.array(z.string()).optional(),
+    teamIds: z.array(z.string()).optional(),
   })
   .refine(
     (data) => {
@@ -39,7 +39,7 @@ function parseProjectFormData(formData: FormData) {
     clientId: formData.get('clientId') || undefined,
     startDate: formData.get('startDate') || undefined,
     endDate: formData.get('endDate') || undefined,
-    memberIds: formData.getAll('memberIds') as string[],
+    teamIds: formData.getAll('teamIds') as string[],
   });
 }
 
@@ -52,8 +52,7 @@ export async function createProject(formData: FormData): Promise<ActionResult> {
     return { error: parsed.error.issues[0].message };
   }
 
-  const { name, description, status, clientId, startDate, endDate, memberIds } =
-    parsed.data;
+  const { name, description, status, clientId, startDate, endDate, teamIds } = parsed.data;
 
   await prisma.project.create({
     data: {
@@ -64,13 +63,12 @@ export async function createProject(formData: FormData): Promise<ActionResult> {
       clientId: clientId || undefined,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      members: memberIds?.length
-        ? { connect: memberIds.map((id) => ({ id })) }
-        : undefined,
+      teams: teamIds?.length ? { connect: teamIds.map((id) => ({ id })) } : undefined,
     },
   });
 
   revalidatePath('/projects');
+  revalidatePath('/tasks');
   return { success: true };
 }
 
@@ -86,8 +84,7 @@ export async function updateProject(
     return { error: parsed.error.issues[0].message };
   }
 
-  const { name, description, status, clientId, startDate, endDate, memberIds } =
-    parsed.data;
+  const { name, description, status, clientId, startDate, endDate, teamIds } = parsed.data;
 
   await prisma.project.update({
     where: { id },
@@ -98,14 +95,15 @@ export async function updateProject(
       clientId: clientId || undefined,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      members: {
-        set: memberIds?.length ? memberIds.map((id) => ({ id })) : [],
+      teams: {
+        set: teamIds?.length ? teamIds.map((id) => ({ id })) : [],
       },
     },
   });
 
   revalidatePath('/projects');
   revalidatePath(`/projects/${id}`);
+  revalidatePath('/tasks');
   return { success: true };
 }
 
@@ -133,32 +131,21 @@ export async function searchProjects(query: string, skip: number) {
 
   const organizationId = session.user.organizationId;
 
+  const where = {
+    organizationId,
+    ...(query ? { name: { contains: query, mode: 'insensitive' as const } } : {}),
+  };
+
   const [projects, total] = await Promise.all([
     prisma.project.findMany({
-      where: {
-        organizationId,
-        ...(query
-          ? { name: { contains: query, mode: 'insensitive' } }
-          : {}),
-      },
-      include: { client: true, tasks: true, members: true },
+      where,
+      include: { client: true, tasks: true, teams: true },
       orderBy: { createdAt: 'desc' },
       skip,
       take: PAGE_SIZE,
     }),
-    prisma.project.count({
-      where: {
-        organizationId,
-        ...(query
-          ? { name: { contains: query, mode: 'insensitive' } }
-          : {}),
-      },
-    }),
+    prisma.project.count({ where }),
   ]);
 
-  return {
-    projects,
-    hasMore: skip + projects.length < total,
-    total,
-  };
+  return { projects, hasMore: skip + projects.length < total, total };
 }

@@ -31,6 +31,10 @@ export function ClientsList({
   const [query, setQuery] = useState('');
   const [clients, setClients] = useState(initialClients);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  useEffect(() => {
+  setClients(initialClients);
+  setHasMore(initialHasMore);
+}, [initialClients, initialHasMore]);
   const [isPending, startTransition] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstRender = useRef(true);

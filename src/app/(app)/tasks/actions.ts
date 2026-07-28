@@ -19,7 +19,6 @@ const taskSchema = z
   })
   .refine(
     (data) => {
-      // Si le statut est "Terminé", la progression doit être à 100%
       if (data.status === 'DONE') return data.progress === 100;
       return true;
     },
@@ -30,7 +29,6 @@ const taskSchema = z
   )
   .refine(
     (data) => {
-      // Si la progression est à 100%, le statut doit être "Terminé"
       if (data.progress === 100) return data.status === 'DONE';
       return true;
     },
@@ -59,7 +57,6 @@ function parseTaskFormData(formData: FormData) {
   });
 }
 
-// Vérifie que l'échéance de la tâche ne dépasse pas la date de fin du projet
 async function validateDueDateAgainstProject(
   projectId: string | undefined,
   dueDate: string | undefined
@@ -80,6 +77,31 @@ async function validateDueDateAgainstProject(
   return null;
 }
 
+// Une tâche ne peut être assignée qu'à des membres de l'équipe du projet
+// (si le projet n'a aucune équipe assignée, pas de restriction)
+async function validateAssigneesAgainstProjectTeam(
+  projectId: string | undefined,
+  assigneeIds: string[] | undefined
+): Promise<string | null> {
+  if (!projectId || !assigneeIds?.length) return null;
+
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: { teams: { include: { members: true } } },
+  });
+
+  if (!project || project.teams.length === 0) return null;
+
+  const allowedIds = new Set(project.teams.flatMap((t) => t.members.map((m) => m.id)));
+  const hasInvalid = assigneeIds.some((id) => !allowedIds.has(id));
+
+  if (hasInvalid) {
+    return "Vous ne pouvez assigner que des membres de l'équipe rattachée à ce projet.";
+  }
+
+  return null;
+}
+
 export async function createTask(formData: FormData): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user) throw new Error('Non autorisé');
@@ -93,9 +115,10 @@ export async function createTask(formData: FormData): Promise<ActionResult> {
     parsed.data;
 
   const dateError = await validateDueDateAgainstProject(projectId, dueDate);
-  if (dateError) {
-    return { error: dateError };
-  }
+  if (dateError) return { error: dateError };
+
+  const teamError = await validateAssigneesAgainstProjectTeam(projectId, assigneeIds);
+  if (teamError) return { error: teamError };
 
   await prisma.task.create({
     data: {
@@ -132,9 +155,10 @@ export async function updateTask(id: string, formData: FormData): Promise<Action
     parsed.data;
 
   const dateError = await validateDueDateAgainstProject(projectId, dueDate);
-  if (dateError) {
-    return { error: dateError };
-  }
+  if (dateError) return { error: dateError };
+
+  const teamError = await validateAssigneesAgainstProjectTeam(projectId, assigneeIds);
+  if (teamError) return { error: teamError };
 
   await prisma.task.update({
     where: { id },
@@ -179,7 +203,6 @@ export async function updateTaskProgress(
   const session = await auth();
   if (!session?.user) throw new Error('Non autorisé');
 
-  // Même cohérence appliquée ici pour "Mes affectations"
   if (status === 'DONE' && progress !== 100) {
     return { error: 'Une tâche "Terminée" doit avoir une progression de 100%.' };
   }
@@ -197,6 +220,7 @@ export async function updateTaskProgress(
   revalidatePath('/dashboard');
   return { success: true };
 }
+
 const PAGE_SIZE = 10;
 
 export async function searchTasks(
@@ -226,9 +250,5 @@ export async function searchTasks(
     prisma.task.count({ where }),
   ]);
 
-  return {
-    tasks,
-    hasMore: skip + tasks.length < total,
-    total,
-  };
+  return { tasks, hasMore: skip + tasks.length < total, total };
 }

@@ -34,6 +34,10 @@ export function TeamsList({
   const [query, setQuery] = useState('');
   const [teams, setTeams] = useState(initialTeams);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  useEffect(() => {
+  setTeams(initialTeams);
+  setHasMore(initialHasMore);
+}, [initialTeams, initialHasMore]);
   const [isPending, startTransition] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstRender = useRef(true);

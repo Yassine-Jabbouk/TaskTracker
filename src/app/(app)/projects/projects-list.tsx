@@ -40,6 +40,7 @@ type Project = {
   status: string;
   client: { name: string } | null;
   tasks: { id: string }[];
+  teams: { id: string; name: string }[];
 };
 
 export function ProjectsList({
@@ -58,6 +59,12 @@ export function ProjectsList({
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [isPending, startTransition] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Resynchronise avec les données fraîches du serveur après une création/modification
+  useEffect(() => {
+    setProjects(initialProjects);
+    setHasMore(initialHasMore);
+  }, [initialProjects, initialHasMore]);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -129,6 +136,11 @@ export function ProjectsList({
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">
                       {project.description || 'Aucune description'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {project.teams.length > 0
+                        ? project.teams.map((t) => t.name).join(', ')
+                        : 'Aucune équipe assignée'}
                     </p>
                     <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
                       <span>{project.client?.name ?? 'Aucun client'}</span>
